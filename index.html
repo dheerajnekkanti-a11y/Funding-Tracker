@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ValuPulse — Confirmed Private Company Funding Tracker (2026+)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .pulse-dot { animation: pulseDot 2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Live Sync & Navigation Bar -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 font-bold text-lg">
+          V
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight">ValuPulse</h1>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+              2026+ Confirmed Deals
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Private company funding rounds from 2026 onward (valued &amp; unvalued) · All verified global sources</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-2 bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-1.5 text-xs">
+          <button id="toggleAutoRefreshBtn" type="button" class="flex items-center gap-1.5 font-medium text-emerald-300 hover:text-emerald-200 focus:outline-none" title="Toggle 10-minute auto-refresh">
+            <span id="autoRefreshDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="autoRefreshLabel">Auto 10m: ON</span>
+          </button>
+          <span class="text-slate-600">|</span>
+          <span id="countdownDisplay" class="tabular-nums text-slate-300 font-medium">09:59</span>
+        </div>
+
+        <button id="syncNowBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+          Sync Now
+        </button>
+
+        <button id="openFeedSettingsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+          Feed URL
+        </button>
+
+        <button id="openAddDealBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+          + Add Deal
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Toast Notification -->
+    <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg border border-slate-700 text-xs font-medium flex items-center gap-2">
+      <span id="toastMessage"></span>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Confirmed Deals (2026+)</p>
+        <p id="kpiCount" class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">0</p>
+        <p id="kpiLastSync" class="mt-1 text-[11px] text-slate-400">Last synced: Just now</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Total Capital Raised</p>
+        <p id="kpiTotalRaised" class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">$0</p>
+        <p class="mt-1 text-[11px] text-slate-400">Across filtered deals</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Median Valuation (Disclosed)</p>
+        <p id="kpiMedianVal" class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">$0</p>
+        <p id="kpiValuedCount" class="mt-1 text-[11px] text-slate-400">0 deals with valuation</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Deal Status Breakdown</p>
+        <div id="kpiStatusMix" class="mt-2 flex flex-wrap items-center gap-1.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- View Tabs & Filter Toolbar -->
+    <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <!-- View Switcher -->
+        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+          <button data-tab="table" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer">Table View</button>
+          <button data-tab="cards" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Cards View</button>
+          <button data-tab="analytics" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">Analytics</button>
+          <button data-tab="pipeline" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">10-Min Pipeline</button>
+        </div>
+
+        <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer">
+          Export CSV
+        </button>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+        <div class="lg:col-span-2">
+          <input id="searchInput" type="text" placeholder="Search company, round, investor, proceeds..." class="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+        </div>
+
+        <div class="lg:col-span-2 flex flex-wrap items-center gap-1">
+          <button data-status="All" class="status-pill px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-white cursor-pointer">All</button>
+          <button data-status="Closed" class="status-pill px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Closed</button>
+          <button data-status="Announced" class="status-pill px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Announced</button>
+          <button data-status="Cancelled" class="status-pill px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Cancelled</button>
+        </div>
+
+        <div class="lg:col-span-2">
+          <select id="sourceFilter" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="All">All Sources</option>
+            <option value="TechCrunch">TechCrunch</option>
+            <option value="PR Newswire">PR Newswire</option>
+            <option value="GlobeNewswire">GlobeNewswire</option>
+            <option value="Business Wire">Business Wire</option>
+            <option value="Fortune">Fortune</option>
+            <option value="Company Website">Company Site</option>
+            <option value="Other">Other Press</option>
+          </select>
+        </div>
+        <div class="lg:col-span-2">
+          <select id="periodFilter" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="All">All 2026+</option>
+            <option value="2026-Q4">Q4 2026 (Oct–Dec)</option>
+            <option value="2026-Q3">Q3 2026 (Jul–Sep)</option>
+            <option value="2026-Q2">Q2 2026 (Apr–Jun)</option>
+            <option value="2026-Q1">Q1 2026 (Jan–Mar)</option>
+            <option value="2027+">2027 &amp; Later</option>
+          </select>
+        </div>
+
+        <div class="lg:col-span-2">
+          <select id="valuationFilter" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="All">All Valuations</option>
+            <option value="Disclosed">Disclosed Only</option>
+            <option value="Undisclosed">Undisclosed Only</option>
+          </select>
+        </div>
+
+        <div class="lg:col-span-2">
+          <select id="sortSelect" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="date_desc">Date: Newest First</option>
+            <option value="val_desc">Valuation: High → Low</option>
+            <option value="size_desc">Deal Size: High → Low</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 1: Table View -->
+    <section id="viewTable" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="py-3 px-4">Company</th>
+              <th class="py-3 px-3 whitespace-nowrap">Deal Date</th>
+              <th class="py-3 px-3 whitespace-nowrap">Round Type</th>
+              <th class="py-3 px-3">Status</th>
+              <th class="py-3 px-3 whitespace-nowrap">Deal Size</th>
+              <th class="py-3 px-3 whitespace-nowrap">Valuation</th>
+              <th class="py-3 px-3">Investors</th>
+              <th class="py-3 px-3">Use of Proceeds</th>
+              <th class="py-3 px-4">Source</th>
+            </tr>
+          </thead>
+          <tbody id="dealsTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+        </table>
+      </div>
+      <div id="tableEmptyState" class="hidden py-12 px-4 text-center text-sm text-slate-500">
+        No confirmed 2026+ deals match your current filters.
+      </div>
+    </section>
+
+    <!-- View 2: Cards View -->
+    <section id="viewCards" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+
+    <!-- View 3: Analytics View -->
+    <section id="viewAnalytics" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <h2 class="text-sm font-semibold text-slate-900 mb-1">Top Disclosed Valuations in 2026+ ($B)</h2>
+        <p class="text-xs text-slate-500 mb-3">Confirmed private rounds with disclosed valuations</p>
+        <div class="relative h-72">
+          <canvas id="valuationChart"></canvas>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <h2 class="text-sm font-semibold text-slate-900 mb-1">2026+ Deal Volume by Quarter ($M)</h2>
+        <p class="text-xs text-slate-500 mb-3">Confirmed funding volume across Q1–Q4 2026+</p>
+        <div class="relative h-72">
+          <canvas id="sourceChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 4: 10-Min Pipeline View -->
+    <section id="viewPipeline" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <h2 class="text-sm font-semibold text-slate-900">Open-Source Discovery (2026+ Only)</h2>
+          <ul class="space-y-2 text-xs">
+            <li class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="font-medium text-slate-800">Press Wires (PR Newswire, GlobeNewswire, Business Wire)</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">Active</span>
+            </li>
+            <li class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="font-medium text-slate-800">Tech &amp; Financial Press (TechCrunch, Fortune, Business Standard, VentureBeat)</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">Active</span>
+            </li>
+            <li class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+              <span class="font-medium text-slate-800">Company Newsrooms &amp; Investor Blogs</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">Active</span>
+            </li>
+          </ul>
+          <div class="p-3 rounded-lg bg-sky-50 border border-sky-200 text-xs text-sky-900 space-y-1">
+            <p><strong>Date Floor:</strong> Strictly ingests confirmed deals from <strong>2026-01-01 onward</strong>.</p>
+            <p><strong>Status Rule:</strong> Articles mentioning <em>raised</em>, <em>raises</em>, <em>closed</em>, or <em>completed</em> are classified as <strong>Closed</strong>. Deals pending regulatory or closing conditions are <strong>Announced</strong>.</p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-900">Ingestion Sync Log</h2>
+            <span class="text-xs text-slate-500">Polls every 600s</span>
+          </div>
+          <div id="pipelineLogList" class="space-y-2 max-h-56 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Python 10-Minute Scraper Worker -->
+      <div class="bg-slate-900 text-slate-100 rounded-xl border border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-white">10-Minute Backend Scraper Worker (Python)</h2>
+            <p class="text-xs text-slate-400">Polls press wires, tech/financial media, and company RSS feeds every 10 minutes, filters for <code class="text-emerald-300">dealDate &gt;= 2026-01-01</code>, extracts Round Type + Status, and outputs <code class="text-emerald-300">deals.json</code>.</p>
+          </div>
+          <button id="copyScraperBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer">
+            Copy Python Script
+          </button>
+        </div>
+        <pre id="scraperCodeBlock" class="text-[11px] leading-relaxed bg-slate-950 p-3 rounded-lg border border-slate-800 overflow-x-auto text-emerald-300"></pre>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Deal Detail Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="modalCompany" class="text-lg font-bold text-slate-900"></h3>
+          <p id="modalMeta" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button id="closeDetailModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div class="grid grid-cols-3 gap-3">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-slate-500 font-medium">Round Type</p>
+            <p id="modalRoundType" class="text-sm font-bold text-slate-900 mt-0.5"></p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-slate-500 font-medium">Deal Size</p>
+            <p id="modalDealSize" class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums"></p>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+            <p class="text-emerald-700 font-medium">Valuation</p>
+            <p id="modalValuation" class="text-sm font-bold text-emerald-700 mt-0.5 tabular-nums"></p>
+          </div>
+        </div>
+        <div>
+          <p class="font-semibold text-slate-700 mb-1">Investors</p>
+          <div id="modalInvestors" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div>
+          <p class="font-semibold text-slate-700 mb-1">Use of Proceeds</p>
+          <p id="modalProceeds" class="text-slate-600 leading-relaxed"></p>
+        </div>
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+          <span class="text-slate-500">Verified Source: <strong id="modalSourceName" class="text-slate-800"></strong></span>
+          <a id="modalSourceLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800">
+            Read Release ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feed Settings Modal -->
+  <div id="feedModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Configure Live 10-Minute JSON Feed</h3>
+        <button id="closeFeedModal" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+      </div>
+      <form id="feedForm" class="p-5 space-y-3 text-xs">
+        <p class="text-slate-600 leading-relaxed">Enter a public HTTPS JSON endpoint returning an array of confirmed 2026+ deals. Every 10 minutes, ValuPulse will fetch and merge new confirmed deals.</p>
+        <div>
+          <label for="feedUrlInput" class="block font-semibold text-slate-700 mb-1">HTTPS JSON Feed URL</label>
+          <input id="feedUrlInput" type="url" placeholder="https://api.yourdomain.com/deals.json" class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="clearFeedBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Clear</button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer">Save &amp; Sync</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Confirmed Deal Modal -->
+  <div id="addDealModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Add Confirmed Deal (2026+)</h3>
+        <button id="closeAddDealModal" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+      </div>
+      <form id="addDealForm" class="p-5 space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Company Name *</label>
+            <input id="inCompany" required type="text" placeholder="e.g. Acme AI" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Deal Date (2026+) *</label>
+            <input id="inDate" required type="date" min="2026-01-01" value="2026-12-06" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Round Type *</label>
+            <select id="inRoundType" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+              <option value="Seed">Seed</option>
+              <option value="Series A">Series A</option>
+              <option value="Series B">Series B</option>
+              <option value="Series C">Series C</option>
+              <option value="Series D+">Series D+</option>
+              <option value="Growth / Venture">Growth / Venture</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Deal Status *</label>
+            <select id="inStatus" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+              <option value="Closed">Closed</option>
+              <option value="Announced">Announced</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Deal Size ($M) *</label>
+            <input id="inSize" required type="number" min="1" step="0.1" placeholder="e.g. 150" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Valuation ($M, optional)</label>
+            <input id="inValuation" type="number" min="1" step="0.1" placeholder="Leave blank if undisclosed" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Source Publication *</label>
+            <input id="inSourceName" required type="text" placeholder="e.g. Business Wire, Fortune, Company Blog" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Source URL *</label>
+            <input id="inSourceUrl" required type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Investors (comma-separated) *</label>
+          <input id="inInvestors" required type="text" placeholder="e.g. Sequoia Capital, Lightspeed" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Use of Proceeds (short &amp; crisp) *</label>
+          <input id="inProceeds" required type="text" placeholder="e.g. Scale inference infrastructure and enterprise sales." class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancelAddDealBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer">Add Confirmed Deal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const INITIAL_DEALS = [
+      {
+        id: 'cognition-2026-12-03',
+        companyName: 'Cognition',
+        dealDate: '2026-12-03',
+        roundType: 'Growth / Venture',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 3000,
+        dealSizeLabel: '$3.0B+',
+        investors: ['Founders Fund', 'General Catalyst', 'Lightspeed', 'Khosla Ventures', 'Avenir'],
+        valuationUsdM: 78000,
+        valuationLabel: '$78.0B',
+        useOfProceeds: 'Scale Devin Bots as autonomous engineering coworkers and expand Devin Security 2.0.',
+        sourceName: 'TechCrunch',
+        sourceUrl: 'https://techcrunch.com/2026/12/03/cognition-reaches-78b-valuation-just-3-months-after-hitting-48b/',
+        confirmed: true
+      },
+      {
+        id: 'pangram-2026-12-03',
+        companyName: 'Pangram',
+        dealDate: '2026-12-03',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 50,
+        dealSizeLabel: '$50M',
+        investors: ['Andreessen Horowitz (a16z)', 'FirstMark', 'Menlo Ventures', 'Haystack', 'ScOp Venture Capital'],
+        valuationUsdM: null,
+        valuationLabel: 'Undisclosed',
+        useOfProceeds: 'Accelerate research training advanced text, image, and video AI detection models.',
+        sourceName: 'Business Wire / VentureBeat',
+        sourceUrl: 'https://venturebeat.com/business/pangram-raises-50-million-series-a-led-by-andreessen-horowitz',
+        confirmed: true
+      },
+      {
+        id: 'method-security-2026-12-03',
+        companyName: 'Method Security',
+        dealDate: '2026-12-03',
+        roundType: 'Series B',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 140,
+        dealSizeLabel: '$140M',
+        investors: ['Elad Gil', 'Thrive Capital'],
+        valuationUsdM: 1400,
+        valuationLabel: '$1.4B',
+        useOfProceeds: 'Expand forward-deployed engineering teams and AI cybersecurity digital twin platform.',
+        sourceName: 'Securities.io',
+        sourceUrl: 'https://www.securities.io/method-security-closes-140-million-series-b-at-1-4-billion-valuation/',
+        confirmed: true
+      },
+      {
+        id: 'rangeview-2026-12-02',
+        companyName: 'Rangeview',
+        dealDate: '2026-12-02',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 43,
+        dealSizeLabel: '$43M',
+        investors: ['Sequoia'],
+        valuationUsdM: null,
+        valuationLabel: 'Undisclosed',
+        useOfProceeds: 'Scale 3D-printed ceramic mold casting and robotics manufacturing, growing headcount to 100.',
+        sourceName: 'Fortune',
+        sourceUrl: 'https://fortune.com/2026/12/02/rangeview-cameron-schiller-thinks-america-manufacturing-broken-startup-raised-43-million/',
+        confirmed: true
+      },
+      {
+        id: 'eon-2026-12-01',
+        companyName: 'Eon',
+        dealDate: '2026-12-01',
+        roundType: 'Growth / Venture',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 250,
+        dealSizeLabel: '$250M',
+        investors: ['Georgian', 'Sequoia Capital', 'Lightspeed Venture Partners', 'Greenoaks', 'Elad Gil'],
+        valuationUsdM: 7000,
+        valuationLabel: '$7.0B',
+        useOfProceeds: 'Scale cloud data backup, recovery, and AI-ready enterprise context platform.',
+        sourceName: 'TechCrunch',
+        sourceUrl: 'https://techcrunch.com/2026/12/01/ai-data-startup-eon-raises-250m-at-7b-valuation/',
+        confirmed: true
+      },
+      {
+        id: 'nuvacore-2026-11-30',
+        companyName: 'Nuvacore',
+        dealDate: '2026-11-30',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 200,
+        dealSizeLabel: '$200M+',
+        investors: ['Coatue', 'Sequoia', 'Arm'],
+        valuationUsdM: 2200,
+        valuationLabel: '$2.2B+',
+        useOfProceeds: 'Bring next-generation CPU chips to market to compete with Intel and Arm.',
+        sourceName: 'TechCrunch',
+        sourceUrl: 'https://techcrunch.com/2026/11/30/next-gen-cpu-startup-nuvacore-hits-2-2b-valuation/',
+        confirmed: true
+      },
+      {
+        id: 'agon-2026-11-23',
+        companyName: 'Agon',
+        dealDate: '2026-11-23',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 70,
+        dealSizeLabel: '$70M',
+        investors: ['Northzone', 'Lakestar', 'XYZ', 'Lux Capital', 'Global Founders Capital', 'Speedinvest', 'UK Sovereign AI Fund', 'NSSIF'],
+        valuationUsdM: 450,
+        valuationLabel: '$450M',
+        useOfProceeds: 'Build Europe\'s defence AI lab.',
+        sourceName: 'Business Wire',
+        sourceUrl: 'https://www.businesswire.com/news/home/20261123311259/en/Agon-raises-%2470-million-in-Series-A-round-to-build-Europes-defence-AI-lab',
+        confirmed: true
+      },
+      {
+        id: 'payhawk-2026-11-18',
+        companyName: 'Payhawk',
+        dealDate: '2026-11-18',
+        roundType: 'Series C',
+        dealStatus: 'Announced',
+        dealSizeUsdM: 280,
+        dealSizeLabel: '$280M',
+        investors: ['Growth Equity at Goldman Sachs Alternatives', 'QED', 'Greenoaks', 'Lightspeed', 'Hedosophia', 'Bek Ventures', 'Galdana Ventures', 'Cogito Capital', 'Inveready', 'Invus'],
+        valuationUsdM: 2000,
+        valuationLabel: '$2.0B',
+        useOfProceeds: 'Build global AI-native Finance OS uniting AI agents, payments, and enterprise controls (pending regulatory approval).',
+        sourceName: 'GlobeNewswire',
+        sourceUrl: 'https://www.globenewswire.com/news-release/2026/11/18/3405403/0/en/payhawk-raises-280m-at-a-2b-valuation-as-it-evolves-into-the-global-finance-os-for-the-ai-era.html',
+        confirmed: true
+      },
+      {
+        id: 'humyn-labs-2026-11-18',
+        companyName: 'Humyn Labs',
+        dealDate: '2026-11-18',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 47,
+        dealSizeLabel: '$47M',
+        investors: ['Accel'],
+        valuationUsdM: null,
+        valuationLabel: 'Undisclosed',
+        useOfProceeds: 'Supply real-world physical training data to U.S. AI and robotics developers.',
+        sourceName: 'TechCrunch',
+        sourceUrl: 'https://techcrunch.com/2026/11/18/accel-backs-indias-humyn-labs-to-supply-training-data-needed-by-u-s-robotics-ai-developers/',
+        confirmed: true
+      },
+      {
+        id: 'genesis-ai-2026-11-17',
+        companyName: 'Genesis AI',
+        dealDate: '2026-11-17',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 500,
+        dealSizeLabel: '$500M',
+        investors: ['Premji Invest', 'Khosla Ventures', 'Eclipse', 'Durable Capital Partners', 'T. Rowe Price Associates', 'Bpifrance', 'HSG', 'NVIDIA', 'AMD Ventures', 'Zoom', 'Samsung Next', 'Ericsson'],
+        valuationUsdM: 3500,
+        valuationLabel: '$3.5B',
+        useOfProceeds: 'Expand robotics training data, physical manipulation AI, and deploy Eno robots at scale.',
+        sourceName: 'PR Newswire',
+        sourceUrl: 'https://www.prnewswire.com/news-releases/genesis-ai-raises-500m-series-a-at-3-5b-valuation-to-master-human-level-dexterity-in-general-purpose-robots-and-deploy-at-scale-302941249.html',
+        confirmed: true
+      },
+      {
+        id: 'langchain-2026-11-13',
+        companyName: 'LangChain',
+        dealDate: '2026-11-13',
+        roundType: 'Series C',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 300,
+        dealSizeLabel: '$300M',
+        investors: ['CapitalG', 'GIC', 'DFJ Growth', 'IVP', 'Sapphire Ventures'],
+        valuationUsdM: 3000,
+        valuationLabel: '$3.0B',
+        useOfProceeds: 'Expand LangSmith AI agent creation, observability, and enterprise management software.',
+        sourceName: 'TechCrunch',
+        sourceUrl: 'https://techcrunch.com/2026/11/13/ai-agent-startup-langchain-hits-3b-valuation/',
+        confirmed: true
+      },
+      {
+        id: 'databento-2026-11-12',
+        companyName: 'Databento',
+        dealDate: '2026-11-12',
+        roundType: 'Series C',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 100,
+        dealSizeLabel: '$100M',
+        investors: ['Fifth Down Capital', 'NEA', 'DRW Venture Capital', 'Tribe Capital', 'Hedosophia'],
+        valuationUsdM: 1100,
+        valuationLabel: '$1.1B',
+        useOfProceeds: 'Scale low-latency financial market data infrastructure and frontier AI lab contracts.',
+        sourceName: 'PR Newswire',
+        sourceUrl: 'https://www.prnewswire.com/news-releases/databento-raises-100-million-series-c-at-1-1-billion-valuation-302937375.html',
+        confirmed: true
+      },
+      {
+        id: 'se3-2026-11-12',
+        companyName: 'SE3',
+        dealDate: '2026-11-12',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 30,
+        dealSizeLabel: '$30M',
+        investors: ['Accel', 'Keen', 'Lakestar', 'Seedcamp'],
+        valuationUsdM: null,
+        valuationLabel: 'Undisclosed',
+        useOfProceeds: 'Develop 3D spatial intelligence AI software for drones and unmanned military systems.',
+        sourceName: 'Fortune',
+        sourceUrl: 'https://fortune.com/2026/11/12/exclusive-se3-a-munich-startup-building-spatial-intelligence-for-military-drones-gets-30-million-in-series-a-funding/',
+        confirmed: true
+      },
+      {
+        id: 'rox-2026-11-11',
+        companyName: 'Rox',
+        dealDate: '2026-11-11',
+        roundType: 'Series B',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 100,
+        dealSizeLabel: '$100M',
+        investors: ['General Catalyst', 'March Capital', 'Sequoia Capital', 'Factory', 'Databricks Ventures', 'Prosperity7 Ventures'],
+        valuationUsdM: 1300,
+        valuationLabel: '$1.3B',
+        useOfProceeds: 'Scale enterprise AI revenue agents for Global 2000 pipeline and deal execution.',
+        sourceName: 'PR Newswire',
+        sourceUrl: 'https://www.prnewswire.com/news-releases/rox-raises-100-million-series-b-at-1-3-billion-valuation-to-grow-revenue-for-the-global-2000--302936434.html',
+        confirmed: true
+      },
+      {
+        id: 'nominal-2026-11-09',
+        companyName: 'Nominal',
+        dealDate: '2026-11-09',
+        roundType: 'Series C',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 240,
+        dealSizeLabel: '$240M',
+        investors: ['Lightspeed Venture Partners', 'Insight Partners', 'Lux Capital', 'Sequoia', 'General Catalyst', 'Founders Fund', 'Avenir', 'Salesforce Ventures', 'Lockheed Martin Ventures'],
+        valuationUsdM: 3000,
+        valuationLabel: '$3.0B',
+        useOfProceeds: 'Build AI agents for hardware engineering lifecycle, expand industries, and fund acquisitions.',
+        sourceName: 'GlobeNewswire',
+        sourceUrl: 'https://www.globenewswire.com/news-release/2026/11/09/3398456/0/en/nominal-raises-240m-at-a-3b-valuation-to-build-the-intelligence-platform-for-hardware-engineering.html',
+        confirmed: true
+      },
+      {
+        id: 'fal-2026-11-03',
+        companyName: 'Fal',
+        dealDate: '2026-11-03',
+        roundType: 'Series E / F',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 1300,
+        dealSizeLabel: '$1.3B',
+        investors: ['Sequoia'],
+        valuationUsdM: 16000,
+        valuationLabel: '$16.0B',
+        useOfProceeds: 'Scale AI video, image, and audio model inference infrastructure for open-source models.',
+        sourceName: 'TechCrunch',
+        sourceUrl: 'https://techcrunch.com/2026/11/03/ai-inference-startup-fal-doubles-its-valuation-to-16b-as-demand-surges/',
+        confirmed: true
+      },
+      {
+        id: 'comp-ai-2026-09-17',
+        companyName: 'Comp AI',
+        dealDate: '2026-09-17',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 34,
+        dealSizeLabel: '$34M',
+        investors: ['Roo Capital', 'Grand Ventures'],
+        valuationUsdM: null,
+        valuationLabel: 'Undisclosed',
+        useOfProceeds: 'Expand agentic AI platform from compliance automation into continuous cybersecurity.',
+        sourceName: 'Business Wire',
+        sourceUrl: 'https://www.businesswire.com/news/home/20260917863277/en/Comp-AI-Raises-%2434M-Series-A-to-Build-Agentic-AI-for-Continuous-Compliance-and-Cybersecurity',
+        confirmed: true
+      },
+      {
+        id: 'profound-2026-09-15',
+        companyName: 'Profound',
+        dealDate: '2026-09-15',
+        roundType: 'Series D',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 180,
+        dealSizeLabel: '$180M',
+        investors: ['Sequoia Capital', 'Kleiner Perkins', 'Lightspeed Venture Partners', 'Khosla Ventures', 'Saga Ventures', 'Evantic', 'South Park Commons'],
+        valuationUsdM: 1800,
+        valuationLabel: '$1.8B',
+        useOfProceeds: 'Expand AI Marketer agent orchestrator and enterprise answer-engine marketing platform.',
+        sourceName: 'GlobeNewswire',
+        sourceUrl: 'https://www.globenewswire.com/news-release/2026/09/15/3362180/0/en/profound-raises-180m-series-d-at-1-8b-valuation-to-build-the-ai-platform-for-marketing-teams.html',
+        confirmed: true
+      },
+      {
+        id: 'sarvam-2026-06-15',
+        companyName: 'Sarvam',
+        dealDate: '2026-06-15',
+        roundType: 'Series B',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 234,
+        dealSizeLabel: '$234M',
+        investors: ['HCLTech', 'Bessemer Venture Partners', 'Khosla Ventures', 'Peak XV Partners'],
+        valuationUsdM: 1500,
+        valuationLabel: '$1.5B',
+        useOfProceeds: 'Train sovereign AI frontier models for agentic, coding, and cybersecurity use cases and scale compute.',
+        sourceName: 'HCLTech Press Release',
+        sourceUrl: 'https://www.hcltech.com/press-releases/sarvam-raises-234-million-first-close-300-million-series-b-15-billion-valuation',
+        confirmed: true
+      },
+      {
+        id: 'snabbit-2026-04-28',
+        companyName: 'Snabbit',
+        dealDate: '2026-04-28',
+        roundType: 'Series D',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 56,
+        dealSizeLabel: '$56M',
+        investors: ['Susquehanna Venture Capital', 'Mirae Asset Venture Investments', 'Bertelsmann India Investments', 'Nexus Venture Partners', 'Lightspeed', 'FJ Labs'],
+        valuationUsdM: null,
+        valuationLabel: 'Undisclosed',
+        useOfProceeds: 'Drive expansion, improve unit economics, and strengthen operations in India\'s home-services market.',
+        sourceName: 'Business Standard',
+        sourceUrl: 'https://www.business-standard.com/companies/start-ups/snabbit-raises-56-mn-in-series-d-round-as-home-services-race-intensifies-126042800719_1.html',
+        confirmed: true
+      },
+      {
+        id: 'scaleops-2026-03-30',
+        companyName: 'ScaleOps',
+        dealDate: '2026-03-30',
+        roundType: 'Series C',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 130,
+        dealSizeLabel: '$130M',
+        investors: ['Insight Partners', 'Lightspeed Venture Partners', 'NFX', 'Glilot Capital Partners', 'Picture Capital'],
+        valuationUsdM: 800,
+        valuationLabel: '$800M+',
+        useOfProceeds: 'Scale autonomous real-time cloud and GPU/AI infrastructure resource management.',
+        sourceName: 'PR Newswire',
+        sourceUrl: 'https://www.prnewswire.com/news-releases/scaleops-raises-130m-series-c-at-over-800m-valuation-to-lead-the-future-of-autonomous-cloud-and-ai-infrastructure-resource-management-302728822.html',
+        confirmed: true
+      },
+      {
+        id: 'worth-2026-03-24',
+        companyName: 'Worth',
+        dealDate: '2026-03-24',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 30,
+        dealSizeLabel: '$30M',
+        investors: ['Fulcrum Equity Partners', 'Amex Ventures', 'TTV Capital'],
+        valuationUsdM: null,
+        valuationLabel: 'Undisclosed',
+        useOfProceeds: 'Accelerate AI-driven SMB onboarding and underwriting for financial institutions.',
+        sourceName: 'GlobeNewswire',
+        sourceUrl: 'https://www.globenewswire.com/news-release/2026/03/24/3261282/0/en/worth-raises-30-million-in-series-a-funding-to-fuel-record-growth.html',
+        confirmed: true
+      },
+      {
+        id: 'aerska-2026-02-09',
+        companyName: 'Aerska',
+        dealDate: '2026-02-09',
+        roundType: 'Series A',
+        dealStatus: 'Closed',
+        dealSizeUsdM: 39,
+        dealSizeLabel: '$39M',
+        investors: ['EQT Dementia Fund', 'age1'],
+        valuationUsdM: null,
+        valuationLabel: 'Undisclosed',
+        useOfProceeds: 'Systemically deliver RNA medicines to the brain.',
+        sourceName: 'GlobeNewswire',
+        sourceUrl: 'https://www.globenewswire.com/news-release/2026/02/09/3234456/0/en/aerska-raises-39m-series-a-financing-led-by-eqt-dementia-fund-and-age1-to-systemically-deliver-rna-medicines-to-the-brain.html',
+        confirmed: true
+      }
+    ];
+
+    const PYTHON_SCRAPER_CODE = `import json, os, re, threading, time
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import feedparser
+import schedule
+
+MIN_DEAL_DATE = "2026-01-01"
+DATA_FILE = "deals.json"
+
+SOURCES = {
+    "PR Newswire": "https://www.prnewswire.com/rss/financial-services-latest-news/venture-capital-list.rss",
+    "GlobeNewswire": "https://www.globenewswire.com/RssFeed/subjectcode/14-Venture%20Capital/feedTitle/GlobeNewswire",
+    "Business Wire": "https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeGVtRWQ==",
+    "TechCrunch": "https://techcrunch.com/category/venture/feed/",
+    "VentureBeat": "https://venturebeat.com/category/ai/feed/",
+    "Fortune Term Sheet": "https://fortune.com/feed/"
+}
+
+STATUS_PATTERNS = {
+    "Cancelled": r"\\b(cancelled|canceled|terminated|called off|withdrawn)\\b",
+    "Closed": r"\\b(closed|closes|completes|completed|finalizes|raised|raises)\\b",
+    "Announced": r"\\b(announces|announced|subject to.*approval)\\b"
+}
+
+ROUND_RE = re.compile(r"\\b(Pre-Seed|Seed|Series\\s+[A-Z]\\d*|Growth|Late[-\\s]Stage)\\b", re.I)
+VALUATION_RE = re.compile(r"\\$([0-9.,]+)\\s*(billion|million|B|M)\\s+valuation", re.I)
+DEAL_SIZE_RE = re.compile(r"(?:raises|raised|closed|closes|completed|secures|secured|announced)\\s+(?:over\\s+)?\\$([0-9.,]+)\\s*(billion|million|B|M)", re.I)
+
+def parse_amount_m(val_str, unit):
+    num = float(val_str.replace(",", ""))
+    return num * 1000.0 if unit.lower().startswith("b") else num
+
+def load_existing():
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "r") as f:
+            return {d["id"]: d for d in json.load(f)}
+    return {}
+
+def poll_sources():
+    deals_map = load_existing()
+    added, updated = 0, 0
+    for source_name, rss_url in SOURCES.items():
+        feed = feedparser.parse(rss_url)
+        for entry in feed.entries:
+            pub = entry.get("published_parsed")
+            deal_date = time.strftime("%Y-%m-%d", pub) if pub else time.strftime("%Y-%m-%d")
+            if deal_date < MIN_DEAL_DATE:
+                continue
+
+            text = f"{entry.get('title', '')} {entry.get('summary', '')}"
+            size_match = DEAL_SIZE_RE.search(text)
+            if not size_match:
+                continue
+
+            val_match = VALUATION_RE.search(text)
+            round_match = ROUND_RE.search(text)
+            status = "Announced"
+            for label, pat in STATUS_PATTERNS.items():
+                if re.search(pat, text, re.I):
+                    status = label
+                    break
+
+            company = entry.title.split(" raises ")[0].split(" Raises ")[0][:48].strip()
+            deal_id = f"{re.sub(r'[^a-z0-9]+', '-', company.lower()).strip('-')}-{deal_date}"
+            record = {
+                "id": deal_id,
+                "companyName": company,
+                "dealDate": deal_date,
+                "roundType": round_match.group(1).title() if round_match else "Venture",
+                "dealStatus": status,
+                "dealSizeUsdM": parse_amount_m(*size_match.groups()),
+                "valuationUsdM": parse_amount_m(*val_match.groups()) if val_match else None,
+                "investors": [],
+                "useOfProceeds": entry.get("summary", "")[:140],
+                "sourceName": source_name,
+                "sourceUrl": entry.link,
+                "confirmed": True
+            }
+            if deal_id not in deals_map:
+                deals_map[deal_id] = record
+                added += 1
+            elif deals_map[deal_id]["dealStatus"] != status or deals_map[deal_id]["valuationUsdM"] != record["valuationUsdM"]:
+                deals_map[deal_id].update(record)
+                updated += 1
+
+    ordered = sorted(deals_map.values(), key=lambda x: x["dealDate"], reverse=True)
+    with open(DATA_FILE, "w") as f:
+        json.dump(ordered, f, indent=2)
+    print(f"[{time.strftime('%H:%M:%S')}] +{added} new, ~{updated} updated (total {len(ordered)}).")
+
+class CORSHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        super().end_headers()
+
+threading.Thread(target=lambda: ThreadingHTTPServer(("0.0.0.0", 8080), CORSHandler).serve_forever(), daemon=True).start()
+schedule.every(10).minutes.do(poll_sources)
+poll_sources()
+while True:
+    schedule.run_pending()
+    time.sleep(15)`;
+
+    const state = {
+      deals: [...INITIAL_DEALS],
+      newDealIds: new Set(),
+      filters: { query: '', status: 'All', period: 'All', source: 'All', valuation: 'All', sort: 'date_desc' },
+      activeTab: 'table',
+      autoRefresh: true,
+      secondsRemaining: 600,
+      intervalId: null,
+      feedUrl: '',
+      lastSyncText: 'Just now',
+      logs: [
+        { time: new Date().toLocaleTimeString(), status: 'OK', detail: 'Initialized 23 confirmed 2026+ private rounds across Q1–Q4 2026. 10-minute auto-update & upsert active.' }
+      ],
+      charts: { valuation: null, source: null }
+    };
+
+    try {
+      const savedFeed = localStorage.getItem('valupulse_feed_url');
+      if (savedFeed) state.feedUrl = savedFeed;
+      const savedDeals = localStorage.getItem('valupulse_deals_v2');
+      if (savedDeals) {
+        const parsed = JSON.parse(savedDeals);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const existingIds = new Set(INITIAL_DEALS.map(d => d.id));
+          const customOnes = parsed.filter(d => d && d.id && !existingIds.has(d.id) && d.dealDate >= '2026-01-01');
+          state.deals = [...customOnes, ...INITIAL_DEALS];
+        }
+      }
+    } catch (e) {}
+
+    function persistDeals() {
+      try {
+        localStorage.setItem('valupulse_deals_v2', JSON.stringify(state.deals));
+      } catch (e) {}
+    }
+
+    function parseIncomingRssOrJson(raw) {
+      if (Array.isArray(raw)) return raw;
+      if (raw && Array.isArray(raw.items)) {
+        // Supports rss2json / RSS-to-JSON feed responses
+        const sizeRe = /(?:raises|raised|closed|closes|completed|secures|secured|announced)\s+(?:over\s+)?\$([0-9.,]+)\s*(billion|million|B|M)/i;
+        const valRe = /\$([0-9.,]+)\s*(billion|million|B|M)\s+valuation/i;
+        const roundRe = /\b(Pre-Seed|Seed|Series\s+[A-Z]\d*|Growth|Late[-\s]Stage)\b/i;
+        return raw.items.map(item => {
+          const text = `${item.title || ''} ${item.description || ''}`;
+          const sm = text.match(sizeRe);
+          if (!sm) return null;
+          const vm = text.match(valRe);
+          const rm = text.match(roundRe);
+          const sizeM = parseFloat(sm[1].replace(/,/g, '')) * (sm[2].toLowerCase().startsWith('b') ? 1000 : 1);
+          const valM = vm ? parseFloat(vm[1].replace(/,/g, '')) * (vm[2].toLowerCase().startsWith('b') ? 1000 : 1) : null;
+          let status = 'Announced';
+          if (/\b(cancelled|canceled|terminated|withdrawn)\b/i.test(text)) status = 'Cancelled';
+          else if (/\b(closed|closes|completes|completed|finalizes|raised|raises)\b/i.test(text)) status = 'Closed';
+          const dateStr = (item.pubDate || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+          const company = (item.title || '').split(/\s+(?:raises|reaches|closes|announces)\s+/i)[0].slice(0, 48).trim();
+          return {
+            companyName: company,
+            dealDate: dateStr,
+            roundType: rm ? rm[1] : 'Venture',
+            dealStatus: status,
+            dealSizeUsdM: sizeM,
+            dealSizeLabel: formatMoneyM(sizeM),
+            investors: [],
+            valuationUsdM: valM,
+            valuationLabel: valM ? formatMoneyM(valM) : 'Undisclosed',
+            useOfProceeds: (item.description || '').replace(/<[^>]+>/g, '').slice(0, 140),
+            sourceName: raw.feed && raw.feed.title ? raw.feed.title : 'Live RSS Feed',
+            sourceUrl: item.link || '#',
+            confirmed: true
+          };
+        }).filter(Boolean);
+      }
+      return [];
+    }
+
+    function upsertDeals(incoming) {
+      let added = 0;
+      let updated = 0;
+      incoming.forEach(item => {
+        if (!item || !item.confirmed || !item.companyName || !item.dealDate || item.dealDate < '2026-01-01') return;
+        const normKey = `${item.companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${item.dealDate}`;
+        const id = item.id || normKey;
+        const idx = state.deals.findIndex(d => d.id === id || (`${d.companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${d.dealDate}` === normKey));
+        if (idx === -1) {
+          const newDeal = {
+            ...item,
+            id,
+            dealSizeLabel: item.dealSizeLabel || formatMoneyM(item.dealSizeUsdM),
+            valuationLabel: item.valuationLabel || (item.valuationUsdM ? formatMoneyM(item.valuationUsdM) : 'Undisclosed'),
+            investors: Array.isArray(item.investors) ? item.investors : []
+          };
+          state.deals.unshift(newDeal);
+          state.newDealIds.add(id);
+          added++;
+        } else {
+          const cur = state.deals[idx];
+          if (cur.dealStatus !== item.dealStatus || cur.valuationUsdM !== item.valuationUsdM || cur.dealSizeUsdM !== item.dealSizeUsdM) {
+            state.deals[idx] = {
+              ...cur,
+              ...item,
+              id: cur.id,
+              dealSizeLabel: item.dealSizeLabel || formatMoneyM(item.dealSizeUsdM),
+              valuationLabel: item.valuationLabel || (item.valuationUsdM ? formatMoneyM(item.valuationUsdM) : 'Undisclosed')
+            };
+            state.newDealIds.add(cur.id);
+            updated++;
+          }
+        }
+      });
+      if (added > 0 || updated > 0) persistDeals();
+      return { added, updated };
+    }
+
+    function formatMoneyM(usdM) {
+      if (usdM === null || usdM === undefined || isNaN(usdM)) return 'Undisclosed';
+      if (usdM >= 1000) {
+        const b = usdM / 1000;
+        return '$' + (Number.isInteger(b) ? b.toFixed(0) : b.toFixed(1)) + 'B';
+      }
+      return '$' + Math.round(usdM) + 'M';
+    }
+
+    function getQuarterTag(dateStr) {
+      if (!dateStr) return 'Unknown';
+      const y = dateStr.slice(0, 4);
+      const m = parseInt(dateStr.slice(5, 7), 10);
+      if (y >= '2027') return '2027+';
+      if (m <= 3) return '2026-Q1';
+      if (m <= 6) return '2026-Q2';
+      if (m <= 9) return '2026-Q3';
+      return '2026-Q4';
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('hidden');
+      setTimeout(() => banner.classList.add('hidden'), 3200);
+    }
+
+    function getFilteredDeals() {
+      const q = state.filters.query.trim().toLowerCase();
+      let list = state.deals.filter(d => {
+        if (!d.confirmed || !d.dealDate || d.dealDate < '2026-01-01') return false;
+        if (state.filters.status !== 'All' && d.dealStatus !== state.filters.status) return false;
+        if (state.filters.period !== 'All' && getQuarterTag(d.dealDate) !== state.filters.period) return false;
+        if (state.filters.source !== 'All' && !d.sourceName.toLowerCase().includes(state.filters.source.toLowerCase()) && !(state.filters.source === 'Company Website' && d.sourceName.includes('Press Release')) && !(state.filters.source === 'Other' && !['TechCrunch','PR Newswire','GlobeNewswire','Business Wire','Fortune'].some(k => d.sourceName.includes(k)))) return false;
+        if (state.filters.valuation === 'Disclosed' && !(d.valuationUsdM > 0)) return false;
+        if (state.filters.valuation === 'Undisclosed' && d.valuationUsdM > 0) return false;
+        if (q) {
+          const hay = [
+            d.companyName,
+            d.roundType,
+            d.useOfProceeds,
+            d.sourceName,
+            ...(d.investors || [])
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (state.filters.sort === 'val_desc') return (b.valuationUsdM || 0) - (a.valuationUsdM || 0);
+        if (state.filters.sort === 'size_desc') return (b.dealSizeUsdM || 0) - (a.dealSizeUsdM || 0);
+        return b.dealDate.localeCompare(a.dealDate);
+      });
+      return list;
+    }
+
+    function statusBadgeHtml(status) {
+      if (status === 'Closed') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Closed</span>';
+      }
+      if (status === 'Cancelled') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800">Cancelled</span>';
+      }
+      return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800">Announced</span>';
+    }
+
+    function renderKPIs(deals) {
+      document.getElementById('kpiCount').textContent = deals.length;
+      document.getElementById('kpiLastSync').textContent = 'Last synced: ' + state.lastSyncText;
+
+      const totalM = deals.reduce((acc, d) => acc + (d.dealSizeUsdM || 0), 0);
+      document.getElementById('kpiTotalRaised').textContent = formatMoneyM(totalM);
+
+      const valuedDeals = deals.filter(d => d.valuationUsdM && d.valuationUsdM > 0);
+      document.getElementById('kpiValuedCount').textContent = `${valuedDeals.length} of ${deals.length} with disclosed valuation`;
+      if (valuedDeals.length === 0) {
+        document.getElementById('kpiMedianVal').textContent = 'N/A';
+      } else {
+        const sortedVals = valuedDeals.map(d => d.valuationUsdM).sort((a, b) => a - b);
+        const mid = Math.floor(sortedVals.length / 2);
+        const median = sortedVals.length % 2 !== 0 ? sortedVals[mid] : (sortedVals[mid - 1] + sortedVals[mid]) / 2;
+        document.getElementById('kpiMedianVal').textContent = formatMoneyM(median);
+      }
+
+      const counts = { Closed: 0, Announced: 0, Cancelled: 0 };
+      deals.forEach(d => { if (counts[d.dealStatus] !== undefined) counts[d.dealStatus]++; });
+      document.getElementById('kpiStatusMix').innerHTML = `
+        <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-medium">${counts.Closed} Closed</span>
+        <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 font-medium">${counts.Announced} Announced</span>
+        <span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 font-medium">${counts.Cancelled} Cancelled</span>
+      `;
+    }
+
+    function renderTable(deals) {
+      const tbody = document.getElementById('dealsTableBody');
+      const empty = document.getElementById('tableEmptyState');
+      if (deals.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      tbody.innerHTML = deals.map(d => {
+        const hasVal = d.valuationUsdM && d.valuationUsdM > 0;
+        const valText = d.valuationLabel || formatMoneyM(d.valuationUsdM);
+        const valClass = hasVal ? 'font-bold text-emerald-700' : 'text-slate-400 italic';
+        return `
+        <tr data-deal-id="${d.id}" class="hover:bg-slate-50/90 transition cursor-pointer">
+          <td class="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">${d.companyName}${state.newDealIds.has(d.id) ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">NEW</span>' : ''}</td>
+          <td class="py-3 px-3 text-slate-600 tabular-nums whitespace-nowrap">${d.dealDate}</td>
+          <td class="py-3 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium text-[11px]">${d.roundType || 'Venture'}</span></td>
+          <td class="py-3 px-3 whitespace-nowrap">${statusBadgeHtml(d.dealStatus)}</td>
+          <td class="py-3 px-3 font-semibold text-slate-900 tabular-nums whitespace-nowrap">${d.dealSizeLabel || formatMoneyM(d.dealSizeUsdM)}</td>
+          <td class="py-3 px-3 tabular-nums whitespace-nowrap ${valClass}">${valText}</td>
+          <td class="py-3 px-3 text-slate-600 max-w-[190px] truncate" title="${(d.investors || []).join(', ')}">${(d.investors || []).slice(0, 3).join(', ')}${d.investors.length > 3 ? ' +' + (d.investors.length - 3) : ''}</td>
+          <td class="py-3 px-3 text-slate-600 max-w-[240px]">${d.useOfProceeds}</td>
+          <td class="py-3 px-4 whitespace-nowrap">
+            <a href="${d.sourceUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-medium underline decoration-emerald-300">
+              ${d.sourceName} ↗
+            </a>
+          </td>
+        </tr>
+      `;}).join('');
+
+      tbody.querySelectorAll('tr[data-deal-id]').forEach(row => {
+        row.addEventListener('click', () => openDetailModal(row.dataset.dealId));
+      });
+    }
+
+    function renderCards(deals) {
+      const container = document.getElementById('viewCards');
+      if (deals.length === 0) {
+        container.innerHTML = '<div class="col-span-full bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">No confirmed 2026+ deals match your current filters.</div>';
+        return;
+      }
+      container.innerHTML = deals.map(d => {
+        const hasVal = d.valuationUsdM && d.valuationUsdM > 0;
+        const valText = d.valuationLabel || formatMoneyM(d.valuationUsdM);
+        return `
+        <article data-deal-id="${d.id}" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-emerald-300 transition flex flex-col justify-between gap-3 cursor-pointer">
+          <div class="space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">${d.companyName}${state.newDealIds.has(d.id) ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">NEW</span>' : ''}</h3>
+                <p class="text-[11px] text-slate-500 tabular-nums">${d.dealDate} · <span class="font-medium text-slate-700">${d.roundType || 'Venture'}</span></p>
+              </div>
+              ${statusBadgeHtml(d.dealStatus)}
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2 rounded-lg bg-slate-50">
+                <p class="text-[10px] uppercase tracking-wide text-slate-500 font-semibold">Deal Size</p>
+                <p class="text-sm font-bold text-slate-900 tabular-nums">${d.dealSizeLabel || formatMoneyM(d.dealSizeUsdM)}</p>
+              </div>
+              <div class="p-2 rounded-lg ${hasVal ? 'bg-emerald-50' : 'bg-slate-50'}">
+                <p class="text-[10px] uppercase tracking-wide ${hasVal ? 'text-emerald-700' : 'text-slate-500'} font-semibold">Valuation</p>
+                <p class="text-sm font-bold ${hasVal ? 'text-emerald-700' : 'text-slate-400 italic'} tabular-nums">${valText}</p>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed"><strong class="text-slate-800">Use of Proceeds:</strong> ${d.useOfProceeds}</p>
+            <p class="text-[11px] text-slate-500"><strong class="text-slate-700">Investors:</strong> ${(d.investors || []).slice(0, 4).join(', ')}${d.investors.length > 4 ? ' +' + (d.investors.length - 4) + ' more' : ''}</p>
+          </div>
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-400">Confirmed Deal</span>
+            <a href="${d.sourceUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-emerald-700 hover:underline font-medium">${d.sourceName} ↗</a>
+          </div>
+        </article>
+      `;}).join('');
+
+      container.querySelectorAll('article[data-deal-id]').forEach(card => {
+        card.addEventListener('click', () => openDetailModal(card.dataset.dealId));
+      });
+    }
+
+    function renderAnalytics(deals) {
+      const valCanvas = document.getElementById('valuationChart');
+      const srcCanvas = document.getElementById('sourceChart');
+      if (!valCanvas || !srcCanvas || typeof Chart === 'undefined') return;
+
+      if (state.charts.valuation) state.charts.valuation.destroy();
+      if (state.charts.source) state.charts.source.destroy();
+
+      const sorted = [...deals].filter(d => d.valuationUsdM > 0).sort((a, b) => b.valuationUsdM - a.valuationUsdM).slice(0, 8);
+      state.charts.valuation = new Chart(valCanvas, {
+        type: 'bar',
+        data: {
+          labels: sorted.map(d => d.companyName),
+          datasets: [{
+            label: 'Valuation ($B)',
+            data: sorted.map(d => +(d.valuationUsdM / 1000).toFixed(2)),
+            backgroundColor: '#10b981',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'USD Billions ($B)' } }
+          }
+        }
+      });
+
+      const byQuarter = { '2026-Q1': 0, '2026-Q2': 0, '2026-Q3': 0, '2026-Q4': 0 };
+      deals.forEach(d => {
+        const q = getQuarterTag(d.dealDate);
+        byQuarter[q] = (byQuarter[q] || 0) + (d.dealSizeUsdM || 0);
+      });
+      state.charts.source = new Chart(srcCanvas, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(byQuarter),
+          datasets: [{
+            label: 'Capital Raised ($M)',
+            data: Object.values(byQuarter),
+            backgroundColor: '#0ea5e9',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'USD Millions ($M)' } }
+          }
+        }
+      });
+    }
+
+    function renderPipelineLogs() {
+      const list = document.getElementById('pipelineLogList');
+      list.innerHTML = state.logs.map(l => `
+        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 flex items-start justify-between gap-3">
+          <div>
+            <span class="font-semibold text-slate-800">[${l.time}]</span>
+            <span class="text-slate-600 ml-1">${l.detail}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${l.status === 'ERR' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${l.status}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderAll() {
+      const deals = getFilteredDeals();
+      renderKPIs(deals);
+      renderTable(deals);
+      renderCards(deals);
+      renderPipelineLogs();
+      if (state.activeTab === 'analytics') {
+        renderAnalytics(deals);
+      }
+    }
+
+    function openDetailModal(dealId) {
+      const d = state.deals.find(x => x.id === dealId);
+      if (!d) return;
+      document.getElementById('modalCompany').textContent = d.companyName;
+      document.getElementById('modalMeta').textContent = `Deal Date: ${d.dealDate} · Status: ${d.dealStatus} · Confirmed`;
+      document.getElementById('modalRoundType').textContent = d.roundType || 'Venture';
+      document.getElementById('modalDealSize').textContent = d.dealSizeLabel || formatMoneyM(d.dealSizeUsdM);
+      document.getElementById('modalValuation').textContent = d.valuationLabel || formatMoneyM(d.valuationUsdM);
+      document.getElementById('modalProceeds').textContent = d.useOfProceeds;
+      document.getElementById('modalSourceName').textContent = d.sourceName;
+      document.getElementById('modalSourceLink').href = d.sourceUrl;
+      document.getElementById('modalInvestors').innerHTML = (d.investors || []).map(inv =>
+        `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium">${inv}</span>`
+      ).join('');
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    async function runSyncCycle(manual = false) {
+      state.secondsRemaining = 600;
+      const nowStr = new Date().toLocaleTimeString();
+      state.lastSyncText = nowStr;
+
+      if (state.feedUrl) {
+        try {
+          const res = await fetch(state.feedUrl);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const raw = await res.json();
+          const incoming = parseIncomingRssOrJson(raw);
+          const { added, updated } = upsertDeals(incoming);
+          state.logs.unshift({
+            time: nowStr,
+            status: 'OK',
+            detail: `10-min feed sync: +${added} new round(s) added, ~${updated} updated (total ${state.deals.length} confirmed 2026+ deals).`
+          });
+          if (added > 0 || updated > 0) {
+            showToast(`Pipeline updated: +${added} new, ~${updated} updated`);
+          } else if (manual) {
+            showToast('Live feed checked — no newer rounds yet');
+          }
+        } catch (err) {
+          state.logs.unshift({ time: nowStr, status: 'ERR', detail: `Feed poll failed (${err.message}). Retaining verified 2026+ dataset.` });
+          if (manual) showToast('Feed fetch failed — check HTTPS CORS endpoint');
+        }
+      } else {
+        state.logs.unshift({
+          time: nowStr,
+          status: 'OK',
+          detail: `10-minute pipeline check complete (${state.deals.length} confirmed 2026+ deals). Configure Feed URL to auto-ingest external rounds.`
+        });
+        if (manual) showToast('Sync complete · Next auto-update in 10:00');
+      }
+      state.logs = state.logs.slice(0, 20);
+      renderAll();
+    }
+
+    function startCountdownTimer() {
+      if (state.intervalId) clearInterval(state.intervalId);
+      state.intervalId = setInterval(() => {
+        if (!state.autoRefresh) return;
+        state.secondsRemaining -= 1;
+        if (state.secondsRemaining <= 0) {
+          runSyncCycle(false);
+        }
+        const m = String(Math.floor(state.secondsRemaining / 60)).padStart(2, '0');
+        const s = String(state.secondsRemaining % 60).padStart(2, '0');
+        document.getElementById('countdownDisplay').textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    // Event Bindings
+    document.getElementById('scraperCodeBlock').textContent = PYTHON_SCRAPER_CODE;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer';
+        });
+        btn.className = 'tab-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer';
+
+        ['viewTable', 'viewCards', 'viewAnalytics', 'viewPipeline'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        if (state.activeTab === 'table') document.getElementById('viewTable').classList.remove('hidden');
+        if (state.activeTab === 'cards') document.getElementById('viewCards').classList.remove('hidden');
+        if (state.activeTab === 'analytics') {
+          document.getElementById('viewAnalytics').classList.remove('hidden');
+          renderAnalytics(getFilteredDeals());
+        }
+        if (state.activeTab === 'pipeline') document.getElementById('viewPipeline').classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      state.filters.query = e.target.value;
+      renderAll();
+    });
+
+    document.querySelectorAll('.status-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        state.filters.status = pill.dataset.status;
+        document.querySelectorAll('.status-pill').forEach(p => {
+          p.className = 'status-pill px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+        });
+        pill.className = 'status-pill px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-white cursor-pointer';
+        renderAll();
+      });
+    });
+
+    document.getElementById('sourceFilter').addEventListener('change', e => {
+      state.filters.source = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById('periodFilter').addEventListener('change', e => {
+      state.filters.period = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById('valuationFilter').addEventListener('change', e => {
+      state.filters.valuation = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById('sortSelect').addEventListener('change', e => {
+      state.filters.sort = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById('toggleAutoRefreshBtn').addEventListener('click', () => {
+      state.autoRefresh = !state.autoRefresh;
+      document.getElementById('autoRefreshLabel').textContent = state.autoRefresh ? 'Auto 10m: ON' : 'Auto 10m: PAUSED';
+      document.getElementById('autoRefreshDot').className = state.autoRefresh ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+      showToast(state.autoRefresh ? '10-minute auto-refresh resumed' : 'Auto-refresh paused');
+    });
+
+    document.getElementById('syncNowBtn').addEventListener('click', () => runSyncCycle(true));
+
+    document.getElementById('closeDetailModal').addEventListener('click', () => document.getElementById('detailModal').classList.add('hidden'));
+
+    document.getElementById('openFeedSettingsBtn').addEventListener('click', () => {
+      document.getElementById('feedUrlInput').value = state.feedUrl;
+      document.getElementById('feedModal').classList.remove('hidden');
+    });
+    document.getElementById('closeFeedModal').addEventListener('click', () => document.getElementById('feedModal').classList.add('hidden'));
+    document.getElementById('clearFeedBtn').addEventListener('click', () => {
+      state.feedUrl = '';
+      document.getElementById('feedUrlInput').value = '';
+      try { localStorage.removeItem('valupulse_feed_url'); } catch (e) {}
+      document.getElementById('feedModal').classList.add('hidden');
+      showToast('Live feed URL cleared');
+    });
+    document.getElementById('feedForm').addEventListener('submit', e => {
+      e.preventDefault();
+      state.feedUrl = document.getElementById('feedUrlInput').value.trim();
+      try { localStorage.setItem('valupulse_feed_url', state.feedUrl); } catch (err) {}
+      document.getElementById('feedModal').classList.add('hidden');
+      runSyncCycle(true);
+    });
+
+    document.getElementById('openAddDealBtn').addEventListener('click', () => document.getElementById('addDealModal').classList.remove('hidden'));
+    document.getElementById('closeAddDealModal').addEventListener('click', () => document.getElementById('addDealModal').classList.add('hidden'));
+    document.getElementById('cancelAddDealBtn').addEventListener('click', () => document.getElementById('addDealModal').classList.add('hidden'));
+    document.getElementById('addDealForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const company = document.getElementById('inCompany').value.trim();
+      const date = document.getElementById('inDate').value;
+      if (date < '2026-01-01') {
+        showToast('Only deals from 2026 and after are tracked');
+        return;
+      }
+      const roundType = document.getElementById('inRoundType').value;
+      const status = document.getElementById('inStatus').value;
+      const sizeM = parseFloat(document.getElementById('inSize').value);
+      const valRaw = document.getElementById('inValuation').value.trim();
+      const valM = valRaw ? parseFloat(valRaw) : null;
+      const srcName = document.getElementById('inSourceName').value.trim();
+      const investors = document.getElementById('inInvestors').value.split(',').map(s => s.trim()).filter(Boolean);
+      const proceeds = document.getElementById('inProceeds').value.trim();
+      const srcUrl = document.getElementById('inSourceUrl').value.trim();
+
+      const newId = `${company.toLowerCase().replace(/\s+/g, '-')}-${date}-${Date.now()}`;
+      state.newDealIds.add(newId);
+      state.deals.unshift({
+        id: newId,
+        companyName: company,
+        dealDate: date,
+        roundType,
+        dealStatus: status,
+        dealSizeUsdM: sizeM,
+        dealSizeLabel: formatMoneyM(sizeM),
+        investors,
+        valuationUsdM: valM,
+        valuationLabel: valM ? formatMoneyM(valM) : 'Undisclosed',
+        useOfProceeds: proceeds,
+        sourceName: srcName,
+        sourceUrl: srcUrl,
+        confirmed: true
+      });
+
+      persistDeals();
+      state.logs.unshift({ time: new Date().toLocaleTimeString(), status: 'OK', detail: `Manually added confirmed 2026+ ${roundType} deal: ${company}.` });
+      document.getElementById('addDealModal').classList.add('hidden');
+      e.target.reset();
+      renderAll();
+      showToast(`Added ${company} to tracker`);
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const deals = getFilteredDeals();
+      const headers = ['Company Name', 'Deal Date', 'Round Type', 'Deal Status', 'Deal Size', 'Valuation', 'Investors', 'Use of Proceeds', 'Source', 'Source URL'];
+      const rows = deals.map(d => [
+        d.companyName,
+        d.dealDate,
+        d.roundType || 'Venture',
+        d.dealStatus,
+        d.dealSizeLabel || formatMoneyM(d.dealSizeUsdM),
+        d.valuationLabel || formatMoneyM(d.valuationUsdM),
+        (d.investors || []).join('; '),
+        d.useOfProceeds,
+        d.sourceName,
+        d.sourceUrl
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'confirmed_2026_plus_funding_deals.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported CSV of confirmed 2026+ deals');
+    });
+
+    document.getElementById('copyScraperBtn').addEventListener('click', () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(PYTHON_SCRAPER_CODE).then(() => showToast('Python 10-min scraper copied')).catch(() => fallbackCopy());
+      } else {
+        fallbackCopy();
+      }
+      function fallbackCopy() {
+        const ta = document.createElement('textarea');
+        ta.value = PYTHON_SCRAPER_CODE;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Python 10-min scraper copied');
+      }
+    });
+
+    // Init
+    renderAll();
+    startCountdownTimer();
+  </script>
+</body>
+</html>
